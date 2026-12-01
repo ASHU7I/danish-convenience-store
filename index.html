@@ -54,6 +54,10 @@
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
         .backdrop-blur-md { backdrop-filter: blur(12px); }
+        @media (max-width:767px){
+            #inStockSec{order:1} #outStockSec{order:2}
+            #stockGrid.flip #inStockSec{order:2} #stockGrid.flip #outStockSec{order:1}
+        }
         .sk{background:linear-gradient(90deg,#eee 25%,#f7f7f7 37%,#eee 63%);background-size:400% 100%;animation:sk 1.2s ease infinite}
         @keyframes sk{0%{background-position:100% 0}100%{background-position:0 0}}
         
@@ -274,6 +278,14 @@
                     <button id="pmAdd" class="flex-1 py-3 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-bold">+ Add to basket</button>
                     <button id="pmShare" class="px-4 py-3 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold">🔗 Share</button>
                 </div>
+                <div id="pmShareBox" class="hidden space-y-2 bg-gray-50 border border-gray-200 rounded-xl p-3">
+                    <p class="text-xs font-bold text-gray-500">Share this product</p>
+                    <input id="pmShareLink" type="text" readonly onclick="this.select()" class="w-full px-3 py-2 text-xs border rounded-lg bg-white text-gray-700">
+                    <div class="flex gap-2">
+                        <button onclick="copyShareLink()" class="flex-1 py-2 rounded-lg bg-gray-900 text-white text-xs font-bold">Copy link</button>
+                        <a id="pmShareWa" target="_blank" rel="noopener" class="flex-1 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold text-center">WhatsApp</a>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -409,16 +421,25 @@
 
                 <!-- TAB: STOCK MANAGEMENT -->
                 <div id="adminTabStock" class="hidden space-y-4">
+                    <div class="sticky top-0 z-10 bg-gray-50 pb-2 space-y-2">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <h4 class="font-bold text-gray-900">Stock Management</h4>
+                        <div class="flex items-center justify-between gap-2">
+                            <h4 class="font-bold text-gray-900">Stock Management</h4>
+                            <button id="stockSwapBtn" onclick="stockFlip()" aria-label="Swap order of In Stock and Out of Stock lists" class="md:hidden flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-white border-2 border-gray-300 active:scale-95 transition">
+                                <span class="w-8 h-8 rounded-full flex items-center justify-center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 20V5M3.5 9.5 8 5l4.5 4.5"/><path d="M16 4v15M11.5 14.5 16 19l4.5-4.5"/></svg></span>
+                                <span id="stockSwapLabel" class="text-xs font-bold text-gray-700">In Stock first</span>
+                            </button>
+                        </div>
                         <input type="text" id="stockSearchInput" oninput="stockSearch(this.value)" placeholder="🔍 Search products..." class="sm:w-72 px-3 py-2 text-sm border rounded-xl bg-white focus:outline-none focus:border-brand-500">
                     </div>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
-                        <section class="border border-emerald-200 rounded-2xl overflow-hidden bg-white">
+                    <div id="stockCatChips" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+                    </div>
+                    <div id="stockGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                        <section id="inStockSec" class="border border-emerald-200 rounded-2xl overflow-hidden bg-white">
                             <h4 class="px-4 py-3 font-bold text-emerald-800 text-sm bg-emerald-100">✅ In Stock (<span id="inStockCount">0</span>)</h4>
                             <div id="inStockList" class="divide-y divide-gray-100 md:max-h-[calc(100dvh-15rem)] md:overflow-y-auto"></div>
                         </section>
-                        <section class="border border-rose-200 rounded-2xl overflow-hidden bg-white">
+                        <section id="outStockSec" class="border border-rose-200 rounded-2xl overflow-hidden bg-white">
                             <h4 class="px-4 py-3 font-bold text-rose-800 text-sm bg-rose-100">🚫 Out of Stock (<span id="outStockCount">0</span>)</h4>
                             <div id="outStockList" class="divide-y divide-gray-100 md:max-h-[calc(100dvh-15rem)] md:overflow-y-auto"></div>
                         </section>
@@ -601,6 +622,7 @@
             add.className = 'flex-1 py-3 rounded-xl font-bold ' + (out ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-brand-500 hover:bg-brand-600 text-white');
             add.onclick = () => addToCart(p.id);
             document.getElementById('pmShare').onclick = () => shareProduct(p.id);
+            document.getElementById('pmShareBox').classList.add('hidden');
             m.classList.remove('hidden'); m.classList.add('flex');
             if (push && openedProductId !== id) { try { history.pushState({ p: id }, '', '?p=' + encodeURIComponent(id)); } catch (e) {} }
             openedProductId = id;
@@ -616,6 +638,14 @@
             const id = new URLSearchParams(location.search).get('p');
             if (id) openProduct(id, false); else closeProduct(true);
         });
+        window.copyShareLink = function() {
+            const i = document.getElementById('pmShareLink');
+            i.focus(); i.select(); i.setSelectionRange(0, 99999);
+            let ok = false;
+            try { ok = document.execCommand('copy'); } catch (e) {}
+            if (!ok && navigator.clipboard) navigator.clipboard.writeText(i.value).then(() => showToast('Link copied'), () => showToast('Press Ctrl+C to copy'));
+            else showToast(ok ? 'Link copied' : 'Press Ctrl+C to copy');
+        };
         window.shareProduct = async function(id) {
             const p = products.find(x => x.id === id); if (!p) return;
             const url = shareUrl(p), text = p.name + ' - ₹' + p.price + ' | Danish Convenience Store';
@@ -623,8 +653,11 @@
                 const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
                 if (isMobile && navigator.share && /^https?:$/.test(location.protocol)) { await navigator.share({ title: p.name, text, url }); return; }
             } catch (e) { if (e && e.name === 'AbortError') return; }
-            try { await navigator.clipboard.writeText(url); showToast('Link copied'); }
-            catch (e) { showToast(url); }
+            // Everywhere else: show the link with Copy / WhatsApp (works even when the clipboard is blocked)
+            document.getElementById('pmShareLink').value = url;
+            document.getElementById('pmShareWa').href = 'https://wa.me/?text=' + encodeURIComponent(text + '\n' + url);
+            document.getElementById('pmShareBox').classList.remove('hidden');
+            copyShareLink();
         };
         // Open the product when the page is loaded from a shared link
         function handleDeepLink(final) {
@@ -1318,7 +1351,15 @@
             showToast(qty == null ? 'Quantity hidden: ' + p.name : p.name + ': ' + qty + ' left');
         };
 
-        let stockQuery = '';
+        let stockQuery = '', stockCat = 'all', stockCats = [];
+        const setSwapLabel = on => { const l = document.getElementById('stockSwapLabel'); if (l) l.textContent = on ? 'Out of Stock first' : 'In Stock first'; };
+        try { if (localStorage.getItem('danish_stock_flip') === '1') { document.getElementById('stockGrid')?.classList.add('flip'); setSwapLabel(true); } } catch (e) {}
+        window.stockFlip = () => {
+            const g = document.getElementById('stockGrid'), on = g.classList.toggle('flip');
+            try { localStorage.setItem('danish_stock_flip', on ? '1' : '0'); } catch (e) {}
+            setSwapLabel(on);
+        };
+        window.stockSetCat = i => { stockCat = i < 0 ? 'all' : stockCats[i]; renderStockManagement(); };
         window.stockSearch = v => { stockQuery = v; renderStockManagement(); };
         function stockRow(p) {
             const out = isOut(p);
@@ -1334,7 +1375,14 @@
             const inL = document.getElementById('inStockList'), outL = document.getElementById('outStockList');
             if (!inL || !outL) return;
             const q = stockQuery.trim().toLowerCase();
-            const list = q ? products.filter(p => `${p.name} ${p.category}`.toLowerCase().includes(q)) : products;
+            // Category chips: All + every category (including ones you add later)
+            stockCats = [...new Set([...categories, ...products.map(p => p.category).filter(Boolean)])];
+            if (stockCat !== 'all' && !stockCats.includes(stockCat)) stockCat = 'all';
+            const chip = (label, i, active, total, outN) => `<button onclick="stockSetCat(${i})" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border ${active ? 'bg-gray-900 text-white border-gray-900' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-100'}">${esc(label)} <span class="opacity-60">${total}</span>${outN ? ` <span class="ml-0.5 px-1.5 rounded-full bg-rose-500 text-white">${outN}</span>` : ''}</button>`;
+            document.getElementById('stockCatChips').innerHTML = chip('All', -1, stockCat === 'all', products.length, products.filter(isOut).length)
+                + stockCats.map((c, i) => { const ps = products.filter(p => p.category === c); return chip(c, i, stockCat === c, ps.length, ps.filter(isOut).length); }).join('');
+            const base = stockCat === 'all' ? products : products.filter(p => p.category === stockCat);
+            const list = q ? base.filter(p => `${p.name} ${p.category}`.toLowerCase().includes(q)) : base;
             const ins = list.filter(p => !isOut(p)), outs = list.filter(isOut);
             document.getElementById('inStockCount').textContent = ins.length;
             document.getElementById('outStockCount').textContent = outs.length;
